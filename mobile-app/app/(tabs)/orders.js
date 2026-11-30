@@ -22,20 +22,43 @@ function formatPrice(value) {
   return "Rp " + Number(value || 0).toLocaleString("id-ID");
 }
 
-function formatDate(isoString) {
-  if (!isoString) return "—";
-  try {
-    const d = new Date(isoString);
-    return d.toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return isoString;
+// The backend ships pre-formatted display dates ("21/11/2026, 10:30" —
+// en-GB, Asia/Jakarta) rather than ISO strings. That shape only parses on
+// V8-family engines; on Hermes/mobile it becomes an Invalid Date, which is
+// what surfaced on the orders page. Parse both shapes explicitly so every
+// engine gets a valid date.
+function formatDate(input) {
+  if (!input) return "—";
+  const opts = {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  };
+  const asIso = new Date(input);
+  if (!Number.isNaN(asIso.getTime())) {
+    return asIso.toLocaleDateString("id-ID", opts);
   }
+  // "dd/MM/yyyy, hh:mm" (the backend displayDate shape) — reconstruct by
+  // parts instead of relying on engine-specific string parsing.
+  const parts = String(input).match(
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*,?\s*(\d{1,2}):(\d{2})/
+  );
+  if (parts) {
+    const parsed = new Date(
+      Number(parts[3]),
+      Number(parts[2]) - 1,
+      Number(parts[1]),
+      Number(parts[4]),
+      Number(parts[5])
+    );
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString("id-ID", opts);
+    }
+  }
+  // Last resort: show the value as-is rather than an Invalid Date.
+  return String(input);
 }
 
 function getStatusStyle(status) {
@@ -184,8 +207,10 @@ export default function MyOrdersScreen() {
       <View style={styles.orderCard}>
         {/* Card Header: Reference & Status */}
         <View style={styles.orderHeader}>
-          <View>
-            <Text style={styles.orderRef}>{item.reference || `#${item.id}`}</Text>
+          <View style={styles.orderHeaderLeft}>
+            <Text style={styles.orderRef} numberOfLines={1} ellipsizeMode="tail">
+              {item.reference || `#${item.id}`}
+            </Text>
             <Text style={styles.orderDate}>{formatDate(item.createdAt)}</Text>
           </View>
           <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
@@ -317,6 +342,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    gap: 8,
+  },
+  // The reference column may shrink (the reference ellipsizes) so the
+  // status chip on the right keeps its full width on narrow screens.
+  orderHeaderLeft: {
+    flexShrink: 1,
   },
   orderRef: {
     fontSize: 15,
@@ -332,6 +363,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
+    // Never compress: the chip keeps its natural width, the reference
+    // column absorbs any space shortage instead (clipping the chip is
+    // what this fixes).
+    flexShrink: 0,
   },
   statusBadgeText: {
     fontSize: 12,
