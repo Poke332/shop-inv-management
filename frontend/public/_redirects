@@ -1,0 +1,5 @@
+# SPA fallback: any path that is not a real file on disk boots the app
+# (index.html) so client-side routing handles it — including deep links to
+# unknown paths (e.g. a stale /products/<id>). Without this, the host's
+# default 404 page is served instead of the app's own not-found handling.
+/*    /index.html   200

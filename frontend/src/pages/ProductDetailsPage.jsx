@@ -6,6 +6,7 @@ import { httpApi } from '../data/httpApi.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { useCart } from '../hooks/useCart.js'
 import { discountPercent, formatIdr, fireToast } from '../utils/utils.js'
+import NotFoundPage from './NotFoundPage.jsx'
 import { ProductImageGallery } from '../components/product-details/ProductImageGallery.jsx'
 import { SpecsTable } from '../components/product-details/SpecsTable.jsx'
 import { ReviewList } from '../components/product-details/ReviewList.jsx'
@@ -42,7 +43,7 @@ export default function ProductDetailsPage() {
 
   const [product, setProduct] = useState(null)
   const [reviews, setReviews] = useState(null)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState(null)
   const [retry, setRetry] = useState(0)
   const [qty, setQty] = useState(1)
   const [adding, setAdding] = useState(false)
@@ -58,7 +59,7 @@ export default function ProductDetailsPage() {
   
   useEffect(() => {
     let alive = true
-    setError(false)
+    setError(null)
     setProduct(null)
     setReviews(null)
     const savedQty = localStorage.getItem('quantity')
@@ -75,16 +76,16 @@ export default function ProductDetailsPage() {
       .then((p) => {
         if (alive) setProduct(p)
       })
-      .catch(() => {
-        if (alive) setError(true)
+      .catch((err) => {
+        if (alive) setError(err)
       })
     httpApi
       .getProductReviews(id)
       .then((r) => {
         if (alive) setReviews(r)
       })
-      .catch(() => {
-        if (alive) setError(true)
+      .catch((err) => {
+        if (alive) setError(err)
       })
     return () => {
       alive = false
@@ -150,6 +151,11 @@ export default function ProductDetailsPage() {
   }
 
   if (error && !product) {
+    // A 404 product is a typed/stale/invalid link: show the site's own
+    // not-found page — the same component the router catch-all renders —
+    // instead of a retry that can never succeed. Other failures (network,
+    // 500…) keep the retry affordance.
+    if (error.status === 404) return <NotFoundPage />
     return (
       <div className="page pt-section-rhythm">
         <div className="state-error" role="alert">
