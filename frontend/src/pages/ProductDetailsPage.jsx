@@ -42,7 +42,7 @@ export default function ProductDetailsPage() {
 
   const [product, setProduct] = useState(null)
   const [reviews, setReviews] = useState(null)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState(null)
   const [retry, setRetry] = useState(0)
   const [qty, setQty] = useState(1)
   const [adding, setAdding] = useState(false)
@@ -58,7 +58,7 @@ export default function ProductDetailsPage() {
   
   useEffect(() => {
     let alive = true
-    setError(false)
+    setError(null)
     setProduct(null)
     setReviews(null)
     const savedQty = localStorage.getItem('quantity')
@@ -75,16 +75,16 @@ export default function ProductDetailsPage() {
       .then((p) => {
         if (alive) setProduct(p)
       })
-      .catch(() => {
-        if (alive) setError(true)
+      .catch((err) => {
+        if (alive) setError(err)
       })
     httpApi
       .getProductReviews(id)
       .then((r) => {
         if (alive) setReviews(r)
       })
-      .catch(() => {
-        if (alive) setError(true)
+      .catch((err) => {
+        if (alive) setError(err)
       })
     return () => {
       alive = false
@@ -150,14 +150,30 @@ export default function ProductDetailsPage() {
   }
 
   if (error && !product) {
+    // 404 = the id does not exist (typed/stale/invalid link): show the
+    // invalid-link state, not "Try again". Anything else (network, 500…)
+    // keeps the retry affordance.
+    const notFound = error.status === 404
     return (
       <div className="page pt-section-rhythm">
-        <div className="state-error" role="alert">
-          Couldn't load this product.{' '}
-          <button type="button" className="btn-destructive ml-2" onClick={() => setRetry((n) => n + 1)}>
-            Try again
-          </button>
-        </div>
+        {notFound ? (
+          <div className="state-error" role="alert">
+            <p>
+              This product link doesn't exist — the item may have been
+              removed, or the link is out of date.
+            </p>
+            <button type="button" className="btn-primary" onClick={() => navigate('/')}>
+              Back to the store
+            </button>
+          </div>
+        ) : (
+          <div className="state-error" role="alert">
+            Couldn't load this product.{' '}
+            <button type="button" className="btn-destructive ml-2" onClick={() => setRetry((n) => n + 1)}>
+              Try again
+            </button>
+          </div>
+        )}
       </div>
     )
   }
