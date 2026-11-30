@@ -6,6 +6,7 @@ import { httpApi } from '../data/httpApi.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { useCart } from '../hooks/useCart.js'
 import { discountPercent, formatIdr, fireToast } from '../utils/utils.js'
+import NotFoundPage from './NotFoundPage.jsx'
 import { ProductImageGallery } from '../components/product-details/ProductImageGallery.jsx'
 import { SpecsTable } from '../components/product-details/SpecsTable.jsx'
 import { ReviewList } from '../components/product-details/ReviewList.jsx'
@@ -150,30 +151,19 @@ export default function ProductDetailsPage() {
   }
 
   if (error && !product) {
-    // 404 = the id does not exist (typed/stale/invalid link): show the
-    // invalid-link state, not "Try again". Anything else (network, 500…)
-    // keeps the retry affordance.
-    const notFound = error.status === 404
+    // A 404 product is a typed/stale/invalid link: show the site's own
+    // not-found page — the same component the router catch-all renders —
+    // instead of a retry that can never succeed. Other failures (network,
+    // 500…) keep the retry affordance.
+    if (error.status === 404) return <NotFoundPage />
     return (
       <div className="page pt-section-rhythm">
-        {notFound ? (
-          <div className="state-error" role="alert">
-            <p>
-              This product link doesn't exist — the item may have been
-              removed, or the link is out of date.
-            </p>
-            <button type="button" className="btn-primary" onClick={() => navigate('/')}>
-              Back to the store
-            </button>
-          </div>
-        ) : (
-          <div className="state-error" role="alert">
-            Couldn't load this product.{' '}
-            <button type="button" className="btn-destructive ml-2" onClick={() => setRetry((n) => n + 1)}>
-              Try again
-            </button>
-          </div>
-        )}
+        <div className="state-error" role="alert">
+          Couldn't load this product.{' '}
+          <button type="button" className="btn-destructive ml-2" onClick={() => setRetry((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
       </div>
     )
   }
