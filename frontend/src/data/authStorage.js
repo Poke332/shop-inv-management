@@ -11,42 +11,20 @@
 // CORS config, the backend, and the mobile app are all untouched. The
 // cookie is purely the persistence layer.
 
+import { setCookie, getCookie, deleteCookie } from './cookieStore.js'
+
 const TOKEN_KEY = 'sunset.final-project.access-token'
 const USER_KEY = 'sunset.final-project.http-user'
 const TOKEN_COOKIE = 'sunset_token'
 const USER_COOKIE = 'sunset_user'
-// The issued JWTs carry no expiry of their own, so the cookie window is
-// the session-length cap: 7 days, then the visitor signs in again.
-const COOKIE_MAX_AGE_S = 7 * 24 * 3600
 
 const listeners = new Set()
-
-function cookieOptions() {
-  const opts = [`Path=/`, 'SameSite=Lax', `Max-Age=${COOKIE_MAX_AGE_S}`]
-  if (window.isSecureContext) opts.push('Secure')
-  return opts.join('; ')
-}
-
-function setCookie(name, value) {
-  document.cookie = `${name}=${encodeURIComponent(value)}; ${cookieOptions()}`
-}
-
-function readCookie(name) {
-  const hit = document.cookie
-    .split('; ')
-    .find((row) => row.startsWith(`${name}=`))
-  return hit ? decodeURIComponent(hit.slice(name.length + 1)) : null
-}
-
-function deleteCookie(name) {
-  document.cookie = `${name}=; Path=/; Max-Age=0`
-}
 
 export function token() {
   const live = sessionStorage.getItem(TOKEN_KEY)
   if (live) return live
   // Fresh tab (storage wiped on close) — rehydrate from the cookie.
-  const cookie = readCookie(TOKEN_COOKIE)
+  const cookie = getCookie(TOKEN_COOKIE)
   if (cookie) sessionStorage.setItem(TOKEN_KEY, cookie)
   return cookie
 }
@@ -59,7 +37,7 @@ export function profile() {
       return null
     }
   }
-  const cookie = readCookie(USER_COOKIE)
+  const cookie = getCookie(USER_COOKIE)
   if (cookie != null) sessionStorage.setItem(USER_KEY, cookie)
   try {
     return JSON.parse(cookie || 'null')
