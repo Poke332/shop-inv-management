@@ -8,6 +8,12 @@ Full-stack shop-inventory system for the "Sunset" electronics store: a REST API,
 
 [CHATBOT.md](CHATBOT.md) documents the chatbot's architecture (a tool-calling agent that queries the live database).
 
+## Group Members
+1. Gabriel Christo - 01881250058
+2. Richie Cedrick Adrian - 01881250010
+3. Jasmine Regina - 01881250055
+4. Jully Sanjaya - 01881250041
+
 ## Prerequisites
 
 - **Node.js 22.12+** — Vite 8 requires `^20.19.0 || >=22.12.0`, and the backend's `npm start` script uses `--env-file-if-exists` (Node ≥ 22.9).
