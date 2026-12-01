@@ -1,19 +1,57 @@
 import { request } from './httpClient.js'
 import { profile } from './authStorage.js'
+import { setCookie, getCookie } from './cookieStore.js'
 
 function identity() {
   const user = profile()
-  return user?.role === 'buyer' ? user.username : null
+  // Key on the user's DB id, NOT the username: usernames can be
+  // duplicated across accounts, the id is unique per user. (id comes
+  // from publicUser — the same object the session stores.)
+  return user?.role === 'buyer' ? (user.id ?? user.username) : null
 }
 function key(owner) { return 'sunset.final-project.http-cart.' + owner }
+// One cookie holds the cross-session map { owner: rows[] } so every
+// buyer on this machine persists their own cart without one cookie per
+// user. (The cookie is persistence only — requests still carry the JWT
+// header; clearing the cart deletes the entry, never the cookie.)
+const CART_COOKIE = 'sunset_cart'
+function cartCookieMap() {
+  try {
+    const map = JSON.parse(getCookie(CART_COOKIE) || '{}')
+    return typeof map === 'object' && map ? map : {}
+  } catch { return {} }
+}
+function validRows(rows) {
+  return Array.isArray(rows) ? rows.filter(row => typeof row.productId === 'string' && Number.isSafeInteger(row.qty) && row.qty > 0) : []
+}
 function read(owner) {
   if (!owner) return []
-  try {
-    const rows = JSON.parse(sessionStorage.getItem(key(owner)) || '[]')
-    return Array.isArray(rows) ? rows.filter(row => typeof row.productId === 'string' && Number.isSafeInteger(row.qty) && row.qty > 0) : []
-  } catch { return [] }
+  const live = sessionStorage.getItem(key(owner))
+  if (live != null) {
+    try {
+      // The live copy is authoritative while it exists — an explicit
+      // clear stored '[]' here and must NOT be resurrected from the
+      // cookie.
+      return validRows(JSON.parse(live || '[]'))
+    } catch { /* corrupt live copy — fall through and rehydrate */ }
+  }
+  // Fresh tab (sessionStorage wiped on close): rehydrate from the cookie
+  // and restore the live copy.
+  const map = cartCookieMap()
+  if (Array.isArray(map[owner])) {
+    const rows = map[owner]
+    sessionStorage.setItem(key(owner), JSON.stringify(rows))
+    return validRows(rows)
+  }
+  return []
 }
-function write(owner, rows) { sessionStorage.setItem(key(owner), JSON.stringify(rows)) }
+function write(owner, rows) {
+  sessionStorage.setItem(key(owner), JSON.stringify(rows))
+  const map = cartCookieMap()
+  if (rows.length) map[owner] = rows
+  else delete map[owner]
+  setCookie(CART_COOKIE, JSON.stringify(map))
+}
 
 const EMPTY = { lines: [], count: 0, subtotal: 0 }
 
